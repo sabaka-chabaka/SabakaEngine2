@@ -1,0 +1,4 @@
+CompileFlags:
+  Add: [-DFMT_USE_CONSTEVAL=0]
+Diagnostics:
+  Suppress: [invalid_consteval_call]
