@@ -1,6 +1,9 @@
 #include <Sabaka/Device.hpp>
 #include <Sabaka/Log.hpp>
 
+#include <iterator>
+#include <windows.h>
+
 namespace Sabaka {
     bool Device::Init(void *windowHandle, uint32_t width, uint32_t height) {
         UINT flags = 0;
@@ -52,11 +55,12 @@ namespace Sabaka {
             FAILED(adapter->GetParent(IID_PPV_ARGS(&factory)))) {
             spdlog::error("Failed to obtain DXGI factory");
             return false;
-            }
+        }
 
         DXGI_ADAPTER_DESC adapterDesc{};
         if (SUCCEEDED(adapter->GetDesc(&adapterDesc))) {
-            spdlog::info("GPU: {}", std::string(adapterDesc.Description, adapterDesc.Description + wcslen(adapterDesc.Description)));
+            spdlog::info("GPU: {}", std::string(adapterDesc.Description,
+                                                adapterDesc.Description + wcslen(adapterDesc.Description)));
         }
 
         DXGI_SWAP_CHAIN_DESC1 desc{};
@@ -80,7 +84,7 @@ namespace Sabaka {
         m_width = width;
         m_height = height;
 
-        return CreateRenderTarget();
+        return CreateRenderTarget() && CreateDepthBuffer() && CreateRasterizerStates();
     }
 
     bool Device::CreateRenderTarget() {
@@ -100,6 +104,57 @@ namespace Sabaka {
         return true;
     }
 
+    bool Device::CreateDepthBuffer() {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = m_width;
+        desc.Height = m_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_D32_FLOAT;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+        HRESULT hr = m_device->CreateTexture2D(&desc, nullptr, &m_depthTexture);
+        if (FAILED(hr)) {
+            spdlog::error("Depth texture creation failed: {:#x}", static_cast<unsigned>(hr));
+            return false;
+        }
+
+        hr = m_device->CreateDepthStencilView(m_depthTexture.Get(), nullptr, &m_dsv);
+        if (FAILED(hr)) {
+            spdlog::error("CreateDepthStencilView failed: {:#x}", static_cast<unsigned>(hr));
+            return false;
+        }
+
+        return true;
+    }
+
+    bool Device::CreateRasterizerStates() {
+        D3D11_RASTERIZER_DESC desc{};
+        desc.FillMode = D3D11_FILL_SOLID;
+        desc.CullMode = D3D11_CULL_BACK;
+        desc.FrontCounterClockwise = FALSE;
+        desc.DepthClipEnable = TRUE;
+
+        HRESULT hr = m_device->CreateRasterizerState(&desc, &m_rasterSolid);
+        if (FAILED(hr)) {
+            spdlog::error("Solid rasterizer state failed: {:#x}", static_cast<unsigned>(hr));
+            return false;
+        }
+
+        desc.FillMode = D3D11_FILL_WIREFRAME;
+        desc.CullMode = D3D11_CULL_NONE;
+
+        hr = m_device->CreateRasterizerState(&desc, &m_rasterWireframe);
+        if (FAILED(hr)) {
+            spdlog::error("Wireframe rasterizer state failed: {:#x}", static_cast<unsigned>(hr));
+            return false;
+        }
+
+        return true;
+    }
+
     void Device::Resize(uint32_t width, uint32_t height) {
         if (!m_swapChain || width == 0 || height == 0) {
             return;
@@ -107,6 +162,8 @@ namespace Sabaka {
 
         m_context->OMSetRenderTargets(0, nullptr, nullptr);
         m_rtv.Reset();
+        m_dsv.Reset();
+        m_depthTexture.Reset();
 
         const HRESULT hr = m_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
         if (FAILED(hr)) {
@@ -117,6 +174,7 @@ namespace Sabaka {
         m_width = width;
         m_height = height;
         CreateRenderTarget();
+        CreateDepthBuffer();
     }
 
     void Device::BeginFrame(const float clearColor[4]) {
@@ -126,8 +184,10 @@ namespace Sabaka {
         viewport.MaxDepth = 1.0f;
 
         m_context->RSSetViewports(1, &viewport);
-        m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), nullptr);
+        m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), m_dsv.Get());
         m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
+        m_context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+        m_context->RSSetState(m_wireframe ? m_rasterWireframe.Get() : m_rasterSolid.Get());
     }
 
     void Device::Present(bool vsync) {

@@ -10,9 +10,9 @@ Legend: **NEW** = added item, **CHG** = changed or moved item.
 [x] 03. Logger
 [x] 04. Vertex / Index Buffer
 [x] 05. HLSL shaders (VS + PS)
-[ ] 06. Camera + MVP matrices
-[ ] 07. Depth Buffer + Rasterizer State
-[ ] 08. Cube Mesh (factory method)
+[x] 06. Camera + MVP matrices
+[x] 07. Depth Buffer + Rasterizer State
+[x] 08. Cube Mesh (factory method)
 [ ] 09. Input system (RawInput: keyboard + mouse)
 [ ] 10. Wireframe mode (F1)
 [ ] 11. Free-fly camera (WASD + mouse)                      NEW

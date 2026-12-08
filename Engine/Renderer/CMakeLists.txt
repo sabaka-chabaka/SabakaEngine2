@@ -2,6 +2,8 @@ add_library(SabakaRenderer STATIC
         src/Device.cpp
         src/Buffer.cpp
         src/Shader.cpp
+        src/Camera.cpp
+        src/Mesh.cpp
 )
 add_library(Sabaka::Renderer ALIAS SabakaRenderer)
 

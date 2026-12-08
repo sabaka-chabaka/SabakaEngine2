@@ -2,10 +2,14 @@
 #include <Sabaka/Window.hpp>
 #include <Sabaka/Timer.hpp>
 #include <Sabaka/Device.hpp>
-#include <Sabaka/Buffer.hpp>
 #include <Sabaka/Shader.hpp>
 #include <Sabaka/Vertex.hpp>
+#include <Sabaka/Mesh.hpp>
+#include <Sabaka/Camera.hpp>
+#include <Sabaka/ConstantBuffer.hpp>
+#include <Sabaka/ConstantBuffers.hpp>
 
+#include <DirectXMath.h>
 #include <filesystem>
 
 int main() {
@@ -24,28 +28,29 @@ int main() {
     const std::filesystem::path shaderDir = SABAKA_SHADER_DIR;
 
     Sabaka::Shader shader;
-    if (!shader.Load(device.GetDevice(), shaderDir / "Triangle.hlsl",
+    if (!shader.Load(device.GetDevice(), shaderDir / "Basic.hlsl",
                      Sabaka::kVertexLayout, static_cast<uint32_t>(std::size(Sabaka::kVertexLayout)))) {
         return 1;
     }
 
-    const Sabaka::Vertex vertices[] = {
-        {{ 0.0f,  0.5f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
-        {{ 0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f, 1.0f}},
-        {{-0.5f, -0.5f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}},
-    };
-    const uint32_t indices[] = {0, 1, 2};
-
-    Sabaka::Buffer vertexBuffer;
-    Sabaka::Buffer indexBuffer;
-    if (!vertexBuffer.CreateVertex(device.GetDevice(), vertices, static_cast<uint32_t>(std::size(vertices))) ||
-        !indexBuffer.CreateIndex(device.GetDevice(), indices, static_cast<uint32_t>(std::size(indices)))) {
+    Sabaka::ConstantBuffer<Sabaka::PerObjectData> perObject;
+    if (!perObject.Create(device.GetDevice())) {
         return 1;
     }
+
+    const Sabaka::Mesh cube = Sabaka::Mesh::CreateCube(device.GetDevice());
+    if (!cube.IsValid()) {
+        return 1;
+    }
+
+    Sabaka::Camera camera;
+    camera.SetPerspective(DirectX::XMConvertToRadians(60.0f), device.AspectRatio(), 0.1f, 100.0f);
+    camera.LookAt({0.0f, 1.5f, -4.0f}, {0.0f, 0.0f, 0.0f});
 
     Sabaka::Timer timer;
     float elapsed = 0.0f;
     int frames = 0;
+    float angle = 0.0f;
 
     constexpr float clearColor[4] = {0.10f, 0.12f, 0.18f, 1.0f};
 
@@ -54,17 +59,25 @@ int main() {
 
         if (window.ConsumeResize()) {
             device.Resize(window.Width(), window.Height());
+            camera.SetAspect(device.AspectRatio());
         }
 
-        device.BeginFrame(clearColor);
+        angle += dt;
+
+        const DirectX::XMMATRIX world =
+            DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixRotationX(angle * 0.5f);
+        const DirectX::XMMATRIX worldViewProj = world * camera.View() * camera.Projection();
+
+        Sabaka::PerObjectData data{};
+        DirectX::XMStoreFloat4x4(&data.worldViewProj, worldViewProj);
 
         ID3D11DeviceContext* context = device.GetContext();
-        shader.Bind(context);
-        vertexBuffer.BindVertex(context);
-        indexBuffer.BindIndex(context);
-        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        context->DrawIndexed(indexBuffer.Count(), 0, 0);
+        perObject.Update(context, data);
 
+        device.BeginFrame(clearColor);
+        shader.Bind(context);
+        perObject.BindVS(context, 0);
+        cube.Draw(context);
         device.Present(true);
 
         elapsed += dt;
