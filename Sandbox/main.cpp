@@ -1,11 +1,13 @@
 #include <Sabaka/Log.hpp>
 #include <Sabaka/Window.hpp>
+#include <Sabaka/Input.hpp>
 #include <Sabaka/Timer.hpp>
 #include <Sabaka/Device.hpp>
 #include <Sabaka/Shader.hpp>
 #include <Sabaka/Vertex.hpp>
 #include <Sabaka/Mesh.hpp>
 #include <Sabaka/Camera.hpp>
+#include <Sabaka/FlyCameraController.hpp>
 #include <Sabaka/ConstantBuffer.hpp>
 #include <Sabaka/ConstantBuffers.hpp>
 
@@ -15,10 +17,13 @@
 int main() {
     Sabaka::InitLog();
 
+    Sabaka::Input input;
+
     Sabaka::Window window;
     if (!window.Create(L"SabakaEngine 2", 1280, 720)) {
         return 1;
     }
+    window.AttachInput(&input);
 
     Sabaka::Device device;
     if (!device.Init(window.NativeHandle(), window.Width(), window.Height())) {
@@ -47,6 +52,8 @@ int main() {
     camera.SetPerspective(DirectX::XMConvertToRadians(60.0f), device.AspectRatio(), 0.1f, 100.0f);
     camera.LookAt({0.0f, 1.5f, -4.0f}, {0.0f, 0.0f, 0.0f});
 
+    Sabaka::FlyCameraController cameraController;
+
     Sabaka::Timer timer;
     float elapsed = 0.0f;
     int frames = 0;
@@ -54,12 +61,32 @@ int main() {
 
     constexpr float clearColor[4] = {0.10f, 0.12f, 0.18f, 1.0f};
 
-    while (window.PollEvents()) {
+    while (true) {
+        input.NewFrame();
+        if (!window.PollEvents()) {
+            break;
+        }
+
         const float dt = timer.Tick();
 
         if (window.ConsumeResize()) {
             device.Resize(window.Width(), window.Height());
             camera.SetAspect(device.AspectRatio());
+        }
+
+        if (input.WasMousePressed(Sabaka::MouseButton::Right) && window.IsCursorOverClient()) {
+            window.SetCursorCaptured(true);
+        }
+        if (window.IsCursorCaptured() && !input.IsMouseDown(Sabaka::MouseButton::Right)) {
+            window.SetCursorCaptured(false);
+        }
+
+        if (window.IsCursorCaptured()) {
+            cameraController.Update(camera, input, dt);
+        }
+
+        if (input.WasKeyPressed(Sabaka::Key::F1)) {
+            device.SetWireframe(!device.IsWireframe());
         }
 
         angle += dt;

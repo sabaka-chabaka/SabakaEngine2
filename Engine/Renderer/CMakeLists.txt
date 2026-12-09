@@ -4,6 +4,7 @@ add_library(SabakaRenderer STATIC
         src/Shader.cpp
         src/Camera.cpp
         src/Mesh.cpp
+        src/FlyCameraController.cpp
 )
 add_library(Sabaka::Renderer ALIAS SabakaRenderer)
 

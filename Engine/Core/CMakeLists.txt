@@ -2,6 +2,7 @@ add_library(SabakaCore STATIC
         src/Log.cpp
         src/Window.cpp
         src/Timer.cpp
+        src/Input.cpp
 )
 add_library(Sabaka::Core ALIAS SabakaCore)
 
