@@ -1,0 +1,92 @@
+name: SabakaEngine CI
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  build-windows:
+    name: Build Solution (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Solution
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC Environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DSABAKA_WARNINGS_AS_ERRORS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release
+
+  publish-windows:
+    name: Publish Artifacts (Windows)
+    runs-on: windows-latest
+    needs: build-windows
+
+    steps:
+      - name: Checkout Solution
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC Environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Solution
+        run: cmake --build build --config Release
+
+      - name: Stage Artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path publish -Force
+          Copy-Item -Path build/bin/Release/* -Destination publish -Recurse -Force
+          Copy-Item -Path Assets -Destination publish/Assets -Recurse -Force
+
+      - name: Upload Published Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-windows
+          path: ./publish
+
+  codeql:
+    name: CodeQL Analysis (Windows)
+    runs-on: windows-latest
+    permissions:
+      security-events: write
+      contents: read
+
+    steps:
+      - name: Checkout Solution
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC Environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: c-cpp
+
+      - name: Configure CMake
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Solution
+        run: cmake --build build --config Release
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:c-cpp"
