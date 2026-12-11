@@ -1,44 +1,54 @@
 #include <Sabaka/Mesh.hpp>
 #include <Sabaka/Vertex.hpp>
 
-#include <iterator>
+#include <cstdint>
+#include <vector>
 
 namespace Sabaka {
+    namespace {
+        struct Corner {
+            float x, y, z;
+        };
 
-    Mesh Mesh::CreateCube(ID3D11Device* device) {
+        void AddFace(std::vector<Vertex> &vertices, std::vector<uint32_t> &indices,
+                     const Corner &topLeft, const Corner &topRight,
+                     const Corner &bottomRight, const Corner &bottomLeft) {
+            const auto base = static_cast<uint32_t>(vertices.size());
+
+            vertices.push_back({{topLeft.x, topLeft.y, topLeft.z}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}});
+            vertices.push_back({{topRight.x, topRight.y, topRight.z}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}});
+            vertices.push_back({{bottomRight.x, bottomRight.y, bottomRight.z}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}});
+            vertices.push_back({{bottomLeft.x, bottomLeft.y, bottomLeft.z}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}});
+
+            indices.insert(indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+        }
+    }
+
+    Mesh Mesh::CreateCube(ID3D11Device *device) {
         constexpr float h = 0.5f;
 
-        const Vertex vertices[] = {
-            {{-h, -h, -h}, {1.0f, 0.0f, 0.0f, 1.0f}},
-            {{-h,  h, -h}, {0.0f, 1.0f, 0.0f, 1.0f}},
-            {{ h,  h, -h}, {0.0f, 0.0f, 1.0f, 1.0f}},
-            {{ h, -h, -h}, {1.0f, 1.0f, 0.0f, 1.0f}},
-            {{-h, -h,  h}, {0.0f, 1.0f, 1.0f, 1.0f}},
-            {{-h,  h,  h}, {1.0f, 0.0f, 1.0f, 1.0f}},
-            {{ h,  h,  h}, {1.0f, 1.0f, 1.0f, 1.0f}},
-            {{ h, -h,  h}, {0.2f, 0.2f, 0.2f, 1.0f}},
-        };
+        std::vector<Vertex> vertices;
+        std::vector<uint32_t> indices;
+        vertices.reserve(24);
+        indices.reserve(36);
 
-        const uint32_t indices[] = {
-            0, 1, 2,  0, 2, 3,
-            4, 6, 5,  4, 7, 6,
-            4, 5, 1,  4, 1, 0,
-            3, 2, 6,  3, 6, 7,
-            1, 5, 6,  1, 6, 2,
-            4, 0, 3,  4, 3, 7,
-        };
+        AddFace(vertices, indices, {-h, h, -h}, {h, h, -h}, {h, -h, -h}, {-h, -h, -h});
+        AddFace(vertices, indices, {h, h, h}, {-h, h, h}, {-h, -h, h}, {h, -h, h});
+        AddFace(vertices, indices, {-h, h, h}, {-h, h, -h}, {-h, -h, -h}, {-h, -h, h});
+        AddFace(vertices, indices, {h, h, -h}, {h, h, h}, {h, -h, h}, {h, -h, -h});
+        AddFace(vertices, indices, {-h, h, h}, {h, h, h}, {h, h, -h}, {-h, h, -h});
+        AddFace(vertices, indices, {-h, -h, -h}, {h, -h, -h}, {h, -h, h}, {-h, -h, h});
 
         Mesh mesh;
-        mesh.m_vertices.CreateVertex(device, vertices, static_cast<uint32_t>(std::size(vertices)));
-        mesh.m_indices.CreateIndex(device, indices, static_cast<uint32_t>(std::size(indices)));
+        mesh.m_vertices.CreateVertex(device, vertices.data(), static_cast<uint32_t>(vertices.size()));
+        mesh.m_indices.CreateIndex(device, indices.data(), static_cast<uint32_t>(indices.size()));
         return mesh;
     }
 
-    void Mesh::Draw(ID3D11DeviceContext* context) const {
+    void Mesh::Draw(ID3D11DeviceContext *context) const {
         m_vertices.BindVertex(context);
         m_indices.BindIndex(context);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->DrawIndexed(m_indices.Count(), 0, 0);
     }
-
 }
