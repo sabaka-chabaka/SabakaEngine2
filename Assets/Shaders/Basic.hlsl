@@ -2,6 +2,9 @@ cbuffer PerObject : register(b0) {
     row_major float4x4 worldViewProj;
 };
 
+Texture2D diffuseTexture : register(t0);
+SamplerState linearSampler : register(s0);
+
 struct VSInput {
     float3 position : POSITION;
     float4 color    : COLOR;
@@ -23,5 +26,5 @@ VSOutput VSMain(VSInput input) {
 }
 
 float4 PSMain(VSOutput input) : SV_TARGET {
-    return float4(input.uv, 0.0f, 1.0f);
+    return diffuseTexture.Sample(linearSampler, input.uv) * input.color;
 }

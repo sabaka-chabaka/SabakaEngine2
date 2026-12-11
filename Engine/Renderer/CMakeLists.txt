@@ -5,6 +5,7 @@ add_library(SabakaRenderer STATIC
         src/Camera.cpp
         src/Mesh.cpp
         src/FlyCameraController.cpp
+        src/Texture2D.cpp
 )
 add_library(Sabaka::Renderer ALIAS SabakaRenderer)
 
@@ -16,4 +17,5 @@ target_link_libraries(SabakaRenderer
         d3d11 dxgi d3dcompiler dxguid
         PRIVATE
         Sabaka::CompileOptions
+        SabakaStb
 )

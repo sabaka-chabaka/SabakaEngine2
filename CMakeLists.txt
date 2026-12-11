@@ -55,6 +55,17 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spdlog)
 
+FetchContent_Declare(
+        stb
+        GIT_REPOSITORY https://github.com/nothings/stb.git
+        GIT_TAG master
+        GIT_SHALLOW true
+)
+FetchContent_MakeAvailable(stb)
+
+add_library(SabakaStb INTERFACE)
+target_include_directories(SabakaStb SYSTEM INTERFACE ${stb_SOURCE_DIR})
+
 add_subdirectory(Engine/Core)
 add_subdirectory(Engine/Renderer)
 

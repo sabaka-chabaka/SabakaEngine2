@@ -10,6 +10,8 @@
 #include <Sabaka/FlyCameraController.hpp>
 #include <Sabaka/ConstantBuffer.hpp>
 #include <Sabaka/ConstantBuffers.hpp>
+#include <Sabaka/Texture2D.hpp>
+#include <Sabaka/ComPtr.hpp>
 
 #include <DirectXMath.h>
 #include <filesystem>
@@ -40,6 +42,25 @@ int main() {
 
     Sabaka::ConstantBuffer<Sabaka::PerObjectData> perObject;
     if (!perObject.Create(device.GetDevice())) {
+        return 1;
+    }
+
+    const std::filesystem::path textureDir = SABAKA_TEXTURE_DIR;
+
+    Sabaka::Texture2D texture;
+    if (!texture.Load(device.GetDevice(), device.GetContext(), textureDir / "test.png", false)) {
+        return 1;
+    }
+
+    D3D11_SAMPLER_DESC samplerDesc{};
+    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+    samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+    samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+    Sabaka::ComPtr<ID3D11SamplerState> sampler;
+    if (FAILED(device.GetDevice()->CreateSamplerState(&samplerDesc, &sampler))) {
         return 1;
     }
 
@@ -104,6 +125,9 @@ int main() {
         device.BeginFrame(clearColor);
         shader.Bind(context);
         perObject.BindVS(context, 0);
+        texture.Bind(context, 0);
+        ID3D11SamplerState* samplers[] = {sampler.Get()};
+        context->PSSetSamplers(0, 1, samplers);
         cube.Draw(context);
         device.Present(true);
 

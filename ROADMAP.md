@@ -23,7 +23,7 @@ Legend: **NEW** = added item, **CHG** = changed or moved item.
 **MVP:** textured objects and skybox, correct linear -> sRGB pipeline.
 ```
 [x] 13. UV coordinates in vertices
-[ ] 14. Texture2D loading (stb_image) + mipmaps
+[x] 14. Texture2D loading (stb_image) + mipmaps
 [ ] 15. Sampler State (point / bilinear / trilinear / anisotropic)
 [ ] 16. Basic textured shader
 [ ] 17. Multi-texture (diffuse + specular map)
