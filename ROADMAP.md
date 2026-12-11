@@ -16,7 +16,7 @@ Legend: **NEW** = added item, **CHG** = changed or moved item.
 [x] 09. Input system (RawInput: keyboard + mouse)
 [x] 10. Wireframe mode (F1)
 [x] 11. Free-fly camera (WASD + mouse)                      NEW
-[ ] 12. Window resize handling                              NEW
+[x] 12. Window resize handling                              NEW
 ```
 
 ## Stage 2. Textures and Color Space
