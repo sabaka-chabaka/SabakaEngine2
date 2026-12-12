@@ -11,10 +11,11 @@
 #include <Sabaka/ConstantBuffer.hpp>
 #include <Sabaka/ConstantBuffers.hpp>
 #include <Sabaka/Texture2D.hpp>
-#include <Sabaka/ComPtr.hpp>
+#include <Sabaka/Sampler.hpp>
 
 #include <DirectXMath.h>
 #include <filesystem>
+#include <iterator>
 
 int main() {
     Sabaka::InitLog();
@@ -33,6 +34,7 @@ int main() {
     }
 
     const std::filesystem::path shaderDir = SABAKA_SHADER_DIR;
+    const std::filesystem::path textureDir = SABAKA_TEXTURE_DIR;
 
     Sabaka::Shader shader;
     if (!shader.Load(device.GetDevice(), shaderDir / "Basic.hlsl",
@@ -45,27 +47,37 @@ int main() {
         return 1;
     }
 
-    const std::filesystem::path textureDir = SABAKA_TEXTURE_DIR;
-
     Sabaka::Texture2D texture;
     if (!texture.Load(device.GetDevice(), device.GetContext(), textureDir / "test.png", false)) {
         return 1;
     }
 
-    D3D11_SAMPLER_DESC samplerDesc{};
-    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-    samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-    samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+    constexpr Sabaka::FilterMode filterModes[] = {
+        Sabaka::FilterMode::Point,
+        Sabaka::FilterMode::Bilinear,
+        Sabaka::FilterMode::Trilinear,
+        Sabaka::FilterMode::Anisotropic,
+    };
+    constexpr Sabaka::Key filterKeys[] = {
+        Sabaka::Key::F2,
+        Sabaka::Key::F3,
+        Sabaka::Key::F4,
+        Sabaka::Key::F5,
+    };
 
-    Sabaka::ComPtr<ID3D11SamplerState> sampler;
-    if (FAILED(device.GetDevice()->CreateSamplerState(&samplerDesc, &sampler))) {
-        return 1;
+    Sabaka::Sampler samplers[std::size(filterModes)];
+    for (size_t i = 0; i < std::size(filterModes); ++i) {
+        Sabaka::SamplerDesc samplerDesc;
+        samplerDesc.filter = filterModes[i];
+        if (!samplers[i].Create(device.GetDevice(), samplerDesc)) {
+            return 1;
+        }
     }
+    size_t activeSampler = 2;
 
     const Sabaka::Mesh cube = Sabaka::Mesh::CreateCube(device.GetDevice());
-    if (!cube.IsValid()) {
+    const Sabaka::Mesh floor = Sabaka::Mesh::CreatePlane(device.GetDevice(), 20.0f, 20.0f);
+    if (!cube.IsValid() || !floor.IsValid()) {
         return 1;
     }
 
@@ -81,6 +93,8 @@ int main() {
     float angle = 0.0f;
 
     constexpr float clearColor[4] = {0.10f, 0.12f, 0.18f, 1.0f};
+
+    spdlog::info("Sampler: {}", Sabaka::ToString(filterModes[activeSampler]));
 
     while (true) {
         input.NewFrame();
@@ -110,25 +124,34 @@ int main() {
             device.SetWireframe(!device.IsWireframe());
         }
 
+        for (size_t i = 0; i < std::size(filterKeys); ++i) {
+            if (input.WasKeyPressed(filterKeys[i])) {
+                activeSampler = i;
+                spdlog::info("Sampler: {}", Sabaka::ToString(filterModes[i]));
+            }
+        }
+
         angle += dt;
 
-        const DirectX::XMMATRIX world =
-            DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixRotationX(angle * 0.5f);
-        const DirectX::XMMATRIX worldViewProj = world * camera.View() * camera.Projection();
-
-        Sabaka::PerObjectData data{};
-        DirectX::XMStoreFloat4x4(&data.worldViewProj, worldViewProj);
-
+        const DirectX::XMMATRIX viewProjection = camera.View() * camera.Projection();
         ID3D11DeviceContext* context = device.GetContext();
-        perObject.Update(context, data);
 
         device.BeginFrame(clearColor);
         shader.Bind(context);
         perObject.BindVS(context, 0);
         texture.Bind(context, 0);
-        ID3D11SamplerState* samplers[] = {sampler.Get()};
-        context->PSSetSamplers(0, 1, samplers);
-        cube.Draw(context);
+        samplers[activeSampler].Bind(context, 0);
+
+        auto drawObject = [&](const Sabaka::Mesh& mesh, const DirectX::XMMATRIX& world) {
+            Sabaka::PerObjectData data{};
+            DirectX::XMStoreFloat4x4(&data.worldViewProj, world * viewProjection);
+            perObject.Update(context, data);
+            mesh.Draw(context);
+        };
+
+        drawObject(floor, DirectX::XMMatrixTranslation(0.0f, -1.2f, 0.0f));
+        drawObject(cube, DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixRotationX(angle * 0.5f));
+
         device.Present(true);
 
         elapsed += dt;

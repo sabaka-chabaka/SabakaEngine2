@@ -24,8 +24,8 @@ Legend: **NEW** = added item, **CHG** = changed or moved item.
 ```
 [x] 13. UV coordinates in vertices
 [x] 14. Texture2D loading (stb_image) + mipmaps
-[ ] 15. Sampler State (point / bilinear / trilinear / anisotropic)
-[ ] 16. Basic textured shader
+[x] 15. Sampler State (point / bilinear / trilinear / anisotropic)
+[x] 16. Basic textured shader
 [ ] 17. Multi-texture (diffuse + specular map)
 [ ] 18. Alpha blending, blend state
 [ ] 19. Cubemap
