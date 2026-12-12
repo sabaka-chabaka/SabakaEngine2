@@ -12,6 +12,7 @@
 #include <Sabaka/ConstantBuffers.hpp>
 #include <Sabaka/Texture2D.hpp>
 #include <Sabaka/Sampler.hpp>
+#include <Sabaka/Paths.hpp>
 
 #include <DirectXMath.h>
 #include <filesystem>
@@ -33,8 +34,9 @@ int main() {
         return 1;
     }
 
-    const std::filesystem::path shaderDir = SABAKA_SHADER_DIR;
-    const std::filesystem::path textureDir = SABAKA_TEXTURE_DIR;
+    const std::filesystem::path assetsDir = Sabaka::ExecutableDirectory() / "Assets";
+    const std::filesystem::path shaderDir = assetsDir / "Shaders";
+    const std::filesystem::path textureDir = assetsDir / "Textures";
 
     Sabaka::Shader shader;
     if (!shader.Load(device.GetDevice(), shaderDir / "Basic.hlsl",
