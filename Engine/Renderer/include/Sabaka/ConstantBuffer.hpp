@@ -41,6 +41,11 @@ namespace Sabaka {
             context->VSSetConstantBuffers(slot, 1, &buffer);
         }
 
+        void BindPS(ID3D11DeviceContext* context, uint32_t slot) const {
+            ID3D11Buffer* buffer = m_buffer.Get();
+            context->PSSetConstantBuffers(slot, 1, &buffer);
+        }
+
     private:
         ComPtr<ID3D11Buffer> m_buffer;
     };

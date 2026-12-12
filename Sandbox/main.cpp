@@ -17,6 +17,34 @@
 #include <DirectXMath.h>
 #include <filesystem>
 #include <iterator>
+#include <cmath>
+#include <vector>
+
+namespace {
+
+    std::vector<uint8_t> GenerateRingPattern(uint32_t size) {
+        std::vector<uint8_t> pixels(static_cast<size_t>(size) * size * 4);
+        const float center = static_cast<float>(size) * 0.5f;
+
+        for (uint32_t y = 0; y < size; ++y) {
+            for (uint32_t x = 0; x < size; ++x) {
+                const float dx = static_cast<float>(x) - center;
+                const float dy = static_cast<float>(y) - center;
+                const float distance = std::sqrt(dx * dx + dy * dy);
+                const float value = 0.5f + 0.5f * std::sin(distance * 0.12f);
+                const auto byte = static_cast<uint8_t>(value * 255.0f);
+
+                const size_t index = (static_cast<size_t>(y) * size + x) * 4;
+                pixels[index + 0] = byte;
+                pixels[index + 1] = byte;
+                pixels[index + 2] = byte;
+                pixels[index + 3] = 255;
+            }
+        }
+        return pixels;
+    }
+
+}
 
 int main() {
     Sabaka::InitLog();
@@ -53,6 +81,27 @@ int main() {
     if (!texture.Load(device.GetDevice(), device.GetContext(), textureDir / "test.png", false)) {
         return 1;
     }
+
+    Sabaka::Texture2D specularTexture;
+    const std::filesystem::path specularPath = textureDir / "test_specular.png";
+    if (std::filesystem::exists(specularPath)) {
+        if (!specularTexture.Load(device.GetDevice(), device.GetContext(), specularPath, false)) {
+            return 1;
+        }
+    } else {
+        spdlog::warn("test_specular.png not found, using generated ring pattern");
+        const std::vector<uint8_t> ring = GenerateRingPattern(256);
+        if (!specularTexture.Create(device.GetDevice(), device.GetContext(), 256, 256, ring.data(), false)) {
+            return 1;
+        }
+    }
+
+    Sabaka::ConstantBuffer<Sabaka::MaterialData> material;
+    if (!material.Create(device.GetDevice())) {
+        return 1;
+    }
+    uint32_t viewMode = 2;
+    constexpr const char* viewModeNames[] = {"Diffuse", "Specular", "Diffuse x Specular"};
 
     constexpr Sabaka::FilterMode filterModes[] = {
         Sabaka::FilterMode::Point,
@@ -126,6 +175,11 @@ int main() {
             device.SetWireframe(!device.IsWireframe());
         }
 
+        if (input.WasKeyPressed(Sabaka::Key::F6)) {
+            viewMode = (viewMode + 1) % 3;
+            spdlog::info("View mode: {}", viewModeNames[viewMode]);
+        }
+
         for (size_t i = 0; i < std::size(filterKeys); ++i) {
             if (input.WasKeyPressed(filterKeys[i])) {
                 activeSampler = i;
@@ -141,7 +195,14 @@ int main() {
         device.BeginFrame(clearColor);
         shader.Bind(context);
         perObject.BindVS(context, 0);
+
+        Sabaka::MaterialData materialData{};
+        materialData.viewMode = viewMode;
+        material.Update(context, materialData);
+        material.BindPS(context, 1);
+
         texture.Bind(context, 0);
+        specularTexture.Bind(context, 1);
         samplers[activeSampler].Bind(context, 0);
 
         auto drawObject = [&](const Sabaka::Mesh& mesh, const DirectX::XMMATRIX& world) {

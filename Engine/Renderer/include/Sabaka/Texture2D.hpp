@@ -11,6 +11,9 @@ namespace Sabaka {
         bool Load(ID3D11Device* device, ID3D11DeviceContext* context,
             const std::filesystem::path& path, bool srgb);
 
+        bool Create(ID3D11Device* device, ID3D11DeviceContext* context,
+                    uint32_t width, uint32_t height, const uint8_t* rgbaPixels, bool srgb);
+
         void Bind(ID3D11DeviceContext* context, uint32_t slot) const;
 
         bool IsValid() const { return m_srv != nullptr; }

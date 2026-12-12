@@ -2,7 +2,13 @@ cbuffer PerObject : register(b0) {
     row_major float4x4 worldViewProj;
 };
 
+cbuffer PerMaterial : register(b1) {
+    uint viewMode;
+    uint3 materialPadding;
+};
+
 Texture2D diffuseTexture : register(t0);
+Texture2D specularTexture : register(t1);
 SamplerState linearSampler : register(s0);
 
 struct VSInput {
@@ -26,5 +32,16 @@ VSOutput VSMain(VSInput input) {
 }
 
 float4 PSMain(VSOutput input) : SV_TARGET {
-    return diffuseTexture.Sample(linearSampler, input.uv) * input.color;
+    const float4 diffuse = diffuseTexture.Sample(linearSampler, input.uv) * input.color;
+    const float specular = specularTexture.Sample(linearSampler, input.uv).r;
+
+    if (viewMode == 1) {
+        return float4(specular, specular, specular, 1.0f);
+    }
+
+    if (viewMode == 2) {
+        return float4(diffuse.rgb * lerp(0.25f, 1.0f, specular), diffuse.a);
+    }
+
+    return diffuse;
 }

@@ -1,5 +1,5 @@
-#include <Sabaka/Log.hpp>
 #include <Sabaka/Texture2D.hpp>
+#include <Sabaka/Log.hpp>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -44,9 +44,20 @@ namespace Sabaka {
             return false;
         }
 
+        if (!Create(device, context, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels.get(), srgb)) {
+            return false;
+        }
+
+        spdlog::info("Texture loaded: {} ({}x{}, {} mips, {})",
+                     path.filename().string(), m_width, m_height, m_mipLevels, srgb ? "sRGB" : "linear");
+        return true;
+    }
+
+    bool Texture2D::Create(ID3D11Device *device, ID3D11DeviceContext *context,
+                           uint32_t width, uint32_t height, const uint8_t *rgbaPixels, bool srgb) {
         D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = static_cast<UINT>(width);
-        desc.Height = static_cast<UINT>(height);
+        desc.Width = width;
+        desc.Height = height;
         desc.MipLevels = 0;
         desc.ArraySize = 1;
         desc.Format = srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -61,7 +72,7 @@ namespace Sabaka {
             return false;
         }
 
-        context->UpdateSubresource(m_texture.Get(), 0, nullptr, pixels.get(), static_cast<UINT>(width) * 4, 0);
+        context->UpdateSubresource(m_texture.Get(), 0, nullptr, rgbaPixels, width * 4, 0);
 
         hr = device->CreateShaderResourceView(m_texture.Get(), nullptr, &m_srv);
         if (FAILED(hr)) {
@@ -75,12 +86,9 @@ namespace Sabaka {
         D3D11_TEXTURE2D_DESC created{};
         m_texture->GetDesc(&created);
 
-        m_width = static_cast<uint32_t>(width);
-        m_height = static_cast<uint32_t>(height);
+        m_width = width;
+        m_height = height;
         m_mipLevels = created.MipLevels;
-
-        spdlog::info("Texture loaded: {} ({}x{}, {} mips, {})",
-                     path.filename().string(), m_width, m_height, m_mipLevels, srgb ? "sRGB" : "linear");
         return true;
     }
 
